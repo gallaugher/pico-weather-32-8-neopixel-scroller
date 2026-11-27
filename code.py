@@ -157,12 +157,27 @@ start_watchdog()
 sync_time()
 
 # === UTILITIES ===
+def nth_sunday(year, month, n):
+    """Day of the month of the nth Sunday (n=1 is the first Sunday)."""
+    first_of_month = time.localtime(time.mktime((year, month, 1, 0, 0, 0, 0, 0, -1)))
+    # tm_wday counts Monday as 0 and Sunday as 6
+    first_sunday = 1 + (6 - first_of_month.tm_wday) % 7
+    return first_sunday + 7 * (n - 1)
+
+def is_daylight_saving(utc_seconds, year):
+    """US rule: daylight saving time runs from 2am on the second Sunday of
+    March until 2am on the first Sunday of November."""
+    # 2am Eastern Standard Time is 7:00 UTC
+    start = time.mktime((year, 3, nth_sunday(year, 3, 2), 7, 0, 0, 0, 0, -1))
+    # 2am Eastern Daylight Time is 6:00 UTC
+    end = time.mktime((year, 11, nth_sunday(year, 11, 1), 6, 0, 0, 0, 0, -1))
+    return start <= utc_seconds < end
+
 def get_eastern_time():
     utc_time = time.localtime()
-    month = utc_time.tm_mon
-    offset_hours = -4 if 3 <= month <= 10 else -5
-    eastern_seconds = time.mktime(utc_time) + offset_hours * 3600
-    return time.localtime(eastern_seconds)
+    utc_seconds = time.mktime(utc_time)
+    offset_hours = -4 if is_daylight_saving(utc_seconds, utc_time.tm_year) else -5
+    return time.localtime(utc_seconds + offset_hours * 3600)
 
 def get_temp_color(temp):
     if temp >= 80: return 0xFF2200  # Bright red
